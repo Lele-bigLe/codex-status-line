@@ -1,4 +1,10 @@
-import { Client, EventDispatcher, WSClient } from '@larksuiteoapi/node-sdk'
+import {
+  Client,
+  defaultHttpInstance,
+  EventDispatcher,
+  WSClient,
+  type HttpInstance
+} from '@larksuiteoapi/node-sdk'
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -200,7 +206,7 @@ function selectionCard(reply: RouteReply): {
 export class FeishuReceiver {
   private ws?: WSClient
   private connectionTimer?: NodeJS.Timeout
-  private generation = 0
+  private connectionAbort?: AbortController
   private status: FeishuReceiverStatus = { phase: 'stopped' }
   private codex = new Map<string, CodexSession>()
   private dialogueTurns = new Set<string>()
@@ -250,7 +256,8 @@ export class FeishuReceiver {
   }
 
   stop(): void {
-    this.generation += 1
+    this.connectionAbort?.abort()
+    this.connectionAbort = undefined
     this.checkWaiting = undefined
     clearInterval(this.connectionTimer)
     this.connectionTimer = undefined
@@ -267,8 +274,10 @@ export class FeishuReceiver {
   async configure(settings: FeishuSettings): Promise<void> {
     this.stop()
     if (!settings.receiveEnabled) return
-    const generation = this.generation
-    const active = (): boolean => generation === this.generation
+    const connectionAbort = new AbortController()
+    this.connectionAbort = connectionAbort
+    const { signal } = connectionAbort
+    const active = (): boolean => !signal.aborted
     const groupChat = settings.receiveMode !== 'p2p'
     const mention = groupChat ? ' @机器人' : ''
     const update = (patch: Partial<FeishuReceiverStatus>): void => {
@@ -277,6 +286,36 @@ export class FeishuReceiver {
       this.onStatus(this.getStatus())
     }
     update({ phase: 'starting' })
+    // 令牌请求也需要超时，否则可能一直卡在首次连接，进不了重试。
+    const http = defaultHttpInstance.create({ timeout: 10000, signal })
+    // SDK 的 HttpInstance 返回响应体；Axios 的类型不会反映拦截器的转换。
+    http.interceptors.response.use((response) => response.data)
+    const client = new Client({
+      appId: settings.appId,
+      appSecret: settings.appSecret,
+      logger,
+      httpInstance: http as unknown as HttpInstance
+    })
+    let botId: string | undefined
+    for (let retryDelay = 5000; active(); retryDelay = Math.min(retryDelay * 2, 30000)) {
+      const identity = await client
+        .request<{ code: number; bot?: { open_id?: string } }>({
+          url: '/open-apis/bot/v3/info',
+          method: 'GET'
+        })
+        .catch(() => undefined)
+      if (!active()) return
+      botId = identity?.code === 0 ? identity.bot?.open_id : undefined
+      if (botId) break
+      update({
+        phase: 'starting',
+        issue:
+          '暂时无法连接飞书，将自动重试。若持续失败，请检查机器人配置及网络。 / Could not connect to Feishu. Retrying automatically.'
+      })
+      await delay(retryDelay, undefined, { signal }).catch(() => {})
+    }
+    if (!botId) return
+
     const configurations = new Map<string, CodexSessionConfiguration>()
     const onConfiguration = (threadId: string, configuration: CodexSessionConfiguration): void => {
       if (!active()) return
@@ -290,7 +329,6 @@ export class FeishuReceiver {
           reply.sessionInfo ??
           (reply.target ? configurationText(configurations.get(reply.target.threadId)) : undefined)
       })
-    const client = new Client({ appId: settings.appId, appSecret: settings.appSecret, logger })
     const router = new FeishuRouter(
       this.snapshot,
       settings.executionEnabled ? settings.executionThreads : [],
@@ -876,14 +914,6 @@ export class FeishuReceiver {
     }
 
     try {
-      const identity = await client.request<{ code: number; bot?: { open_id?: string } }>({
-        url: '/open-apis/bot/v3/info',
-        method: 'GET',
-        timeout: 10000
-      })
-      if (!active()) return
-      const botId = identity.bot?.open_id
-      if (identity.code !== 0 || !botId) throw new Error('bot identity unavailable')
       const ws = new WSClient({
         appId: settings.appId,
         appSecret: settings.appSecret,

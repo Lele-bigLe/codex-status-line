@@ -18,7 +18,6 @@ import {
 import { COPY } from '../copy'
 import type { TasksSnapshot } from '../../../shared/tasks'
 import { FeishuReceiverSettings } from './FeishuReceiverSettings'
-import { GlassMaterial } from './GlassMaterial'
 import { ChevronLeftIcon, ChevronRightIcon } from './Icons'
 
 const DEFAULT_CUSTOM_REFRESH_INTERVAL_SECONDS = 40
@@ -251,8 +250,7 @@ export function SettingsPanel({
 
         <div className="settings-list">
           {capabilities.tasks ? (
-            <div className="settings-section glass-surface" hidden={category !== 'tasks'}>
-              <GlassMaterial radius={16} />
+            <div className="settings-section desktop-card" hidden={category !== 'tasks'}>
               <p className="settings-section__title">
                 {settings.locale === 'en-US' ? 'Tasks & notifications' : '任务与通知'}
               </p>
@@ -295,8 +293,7 @@ export function SettingsPanel({
 
           {capabilities.feishu ? (
             <>
-              <div className="settings-section glass-surface" hidden={category !== 'feishu'}>
-                <GlassMaterial radius={16} />
+              <div className="settings-section desktop-card" hidden={category !== 'feishu'}>
                 <p className="settings-section__title">
                   {settings.locale === 'en-US' ? 'Feishu mobile notifications' : '飞书手机通知'}
                 </p>
@@ -488,8 +485,7 @@ export function SettingsPanel({
                     : ''}
                 </p>
               </div>
-              <div className="settings-section glass-surface" hidden={category !== 'receiver'}>
-                <GlassMaterial radius={16} />
+              <div className="settings-section desktop-card" hidden={category !== 'receiver'}>
                 <fieldset
                   className="feishu-fields"
                   disabled={!feishuLoaded || Boolean(feishuBusy)}
@@ -525,8 +521,7 @@ export function SettingsPanel({
               </div>
             </>
           ) : null}
-          <div className="settings-section glass-surface" hidden={category !== 'general'}>
-            <GlassMaterial radius={16} />
+          <div className="settings-section desktop-card" hidden={category !== 'general'}>
             <p className="settings-section__title">{copy.groupRefresh}</p>
             <SettingField label={copy.refreshMode}>
               <SegmentedControl
@@ -586,8 +581,7 @@ export function SettingsPanel({
             </SettingField>
           </div>
 
-          <div className="settings-section glass-surface" hidden={category !== 'appearance'}>
-            <GlassMaterial radius={16} />
+          <div className="settings-section desktop-card" hidden={category !== 'appearance'}>
             <p className="settings-section__title">{copy.groupDisplay}</p>
             <SettingField label={copy.theme}>
               <SegmentedControl
@@ -690,8 +684,7 @@ export function SettingsPanel({
           </div>
 
           {capabilities.launchAtLogin ? (
-            <div className="settings-section glass-surface" hidden={category !== 'general'}>
-              <GlassMaterial radius={16} />
+            <div className="settings-section desktop-card" hidden={category !== 'general'}>
               <p className="settings-section__title">{copy.groupGeneral}</p>
               <div className="setting-row">
                 <span>{copy.launchAtLogin}</span>

@@ -172,7 +172,11 @@ export async function readOfficialCodexCredentials(): Promise<CredentialLookup> 
     const content = await fs.readFile(authPath, 'utf8')
     return parseCodexCredentials(JSON.parse(content))
   } catch {
-    return { canRefresh: true, issue: '无法读取 Codex auth.json,请检查登录状态和凭据路径' }
+    return {
+      canRefresh: true,
+      issue:
+        '无法读取 Codex auth.json,请检查登录状态和凭据路径 / Could not read Codex auth.json. Check that Codex is signed in and the credentials path is correct.'
+    }
   }
 }
 

@@ -2,8 +2,6 @@ import type { AppSettings } from '../../../shared/capsule'
 import type { FeishuStatus } from '../../../shared/feishu'
 import type { TasksSnapshot, TaskWindowState } from '../../../shared/tasks'
 import { COPY } from '../copy'
-import { GlassBackdrop } from './GlassBackdrop'
-import { GlassMaterial } from './GlassMaterial'
 import { CloseIcon } from './Icons'
 import { TaskList } from './TaskList'
 
@@ -69,10 +67,19 @@ export function TasksWindow({
       data-native-glass={Boolean(taskWindow.nativeGlass)}
       data-expanded={taskWindow.expanded}
     >
-      <GlassBackdrop />
       {!taskWindow.expanded ? (
-        <div className="monitor-peek glass-surface" data-status={current?.status ?? 'unknown'}>
-          <GlassMaterial radius={10} />
+        <div
+          className="monitor-peek"
+          data-status={
+            !tasks.monitoring
+              ? 'idle'
+              : waitingCount
+                ? 'waiting_input'
+                : runningCount
+                  ? 'running'
+                  : (current?.status ?? 'unknown')
+          }
+        >
           <span
             className="monitor-peek-drag"
             title={english ? 'Drag to move' : '拖动移动'}

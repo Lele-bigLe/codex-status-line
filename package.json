@@ -13,7 +13,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "start": "electron-vite preview",
-    "dev": "electron-vite dev",
+    "dev": "node scripts/dev.mjs",
     "dev:tauri": "cargo tauri dev",
     "dev:tauri:ui": "vite --config vite.tauri.config.ts",
     "build:tauri:ui": "vite build --config vite.tauri.config.ts",

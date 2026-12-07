@@ -1,3 +1,11 @@
+import type { LocaleCode } from '../../shared/capsule'
+
+export function localizeMessage(value: string, locale: LocaleCode): string {
+  const clean = value.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
+  const [chinese, english] = clean.split(' / ')
+  return locale === 'en-US' ? (english ?? chinese) : chinese
+}
+
 export const COPY = {
   'zh-CN': {
     noData: '无数据',
@@ -44,6 +52,10 @@ export const COPY = {
     unavailableBody: '请确认 Codex 已登录，下方可查看凭据路径和同步原因。',
     path: '凭据路径',
     overview: '额度概览',
+    overviewTab: '总览',
+    navigation: '主导航',
+    taskWindow: '任务窗口',
+    schedules: '定时任务',
     account: '监测账号',
     unknownAccount: '尚未识别账号',
     workspace: '工作区',
@@ -108,6 +120,10 @@ export const COPY = {
       'Check that Codex is signed in. Connection details below show the credential path and sync issue.',
     path: 'Credentials path',
     overview: 'Quota overview',
+    overviewTab: 'Overview',
+    navigation: 'Main navigation',
+    taskWindow: 'Tasks',
+    schedules: 'Schedules',
     account: 'Monitoring account',
     unknownAccount: 'Account not identified',
     workspace: 'Workspace',

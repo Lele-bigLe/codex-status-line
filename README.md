@@ -159,9 +159,21 @@ npm install
 
 ### 启动开发环境
 
+开发命令建议使用 Node.js 22（至少 22.12），也支持 Node.js 20.19 及以上的 20.x 版本。
+如果当前版本不兼容，`npm run dev` 会从本机已安装的 nvm 版本里选择兼容的 Node，只用于本次启动。
+
 ```bash
 npm run dev
 ```
+
+需要连接 Electron DevTools 时，在 PowerShell 中使用临时用户目录启动调试实例。
+
+```powershell
+$profileDir = Join-Path $env:TEMP ('codex-status-dev-' + [guid]::NewGuid().ToString('N'))
+npm run dev -- --remoteDebuggingPort 0 -- "--user-data-dir=$profileDir" "--remote-debugging-address=127.0.0.1"
+```
+
+等启动输出出现 `DevTools listening on` 后，用输出里的实际端口连接。要读取 `DevToolsActivePort`，先确认文件已在临时用户目录中生成。
 
 ### 代码检查
 

@@ -141,24 +141,28 @@ export function TaskList({
         </div>
       </header>
       <div className="monitor-summary" aria-label={en ? 'Session counts' : '会话状态统计'}>
-        {STATES.map((status) => (
-          <button
-            type="button"
-            className="monitor-stat"
-            data-status={status}
-            key={status}
-            aria-pressed={filter === status}
-            title={
-              (status === 'unknown' ? `${unknownHint}\n` : '') +
-              (en ? 'Click again to show all sessions' : '再次点击可取消筛选')
-            }
-            onClick={() => setFilter(filter === status ? undefined : status)}
-          >
-            <i aria-hidden="true" />
-            <span>{labels[status]}</span>
-            <strong>{snapshot.tasks.filter((task) => task.status === status).length}</strong>
-          </button>
-        ))}
+        {STATES.map((status) => {
+          const count = snapshot.tasks.filter((task) => task.status === status).length
+          return (
+            <button
+              type="button"
+              className="monitor-stat"
+              data-status={status}
+              data-has-count={count > 0}
+              key={status}
+              aria-pressed={filter === status}
+              title={
+                (status === 'unknown' ? `${unknownHint}\n` : '') +
+                (en ? 'Click again to show all sessions' : '再次点击可取消筛选')
+              }
+              onClick={() => setFilter(filter === status ? undefined : status)}
+            >
+              <i aria-hidden="true" />
+              <span>{labels[status]}</span>
+              <strong>{count}</strong>
+            </button>
+          )
+        })}
       </div>
       <div className="monitor-scroll">
         {snapshot.issue || issue ? (
@@ -213,24 +217,49 @@ export function TaskList({
                     setExpanded(expanded === task.threadId ? undefined : task.threadId)
                   }
                 >
-                  <span className="monitor-state-icon" aria-hidden="true">
-                    {task.status === 'completed'
-                      ? '✓'
-                      : task.status === 'interrupted'
-                        ? '×'
-                        : task.status === 'running'
-                          ? '·'
-                          : task.status === 'waiting_input'
-                            ? '!'
-                            : task.status === 'idle' ? '○' : '?'}
+                  <span className="monitor-task-heading-row">
+                    <span className="monitor-state-icon" aria-hidden="true">
+                      {task.status === 'completed'
+                        ? '✓'
+                        : task.status === 'interrupted'
+                          ? '×'
+                          : task.status === 'running'
+                            ? '·'
+                            : task.status === 'waiting_input'
+                              ? '!'
+                              : task.status === 'idle'
+                                ? '○'
+                                : '?'}
+                    </span>
+                    <strong title={title}>{title}</strong>
+                    <span
+                      className="monitor-status"
+                      title={
+                        task.status === 'unknown'
+                          ? unknownHint
+                          : task.pendingQuestions?.map((q) => q.text).join('\n')
+                      }
+                    >
+                      {labels[task.status]}
+                    </span>
                   </span>
-                  <strong title={title}>{title}</strong>
-                  <span
-                    className="monitor-status"
-                    title={task.status === 'unknown' ? unknownHint : task.pendingQuestions?.map((q) => q.text).join('\n')}
-                  >
-                    {labels[task.status]}
-                  </span>
+                  {task.status === 'waiting_input' &&
+                  task.pendingQuestions?.length &&
+                  expanded !== task.threadId ? (
+                    <span
+                      className="monitor-question-preview"
+                      title={task.pendingQuestions.map((q) => q.text).join('\n')}
+                    >
+                      <span className="monitor-question-preview__text">
+                        {task.pendingQuestions[0].text}
+                      </span>
+                      {task.pendingQuestions.length > 1 ? (
+                        <span className="monitor-question-preview__more">
+                          +{task.pendingQuestions.length - 1}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
                 </button>
                 <div className="monitor-task-meta">
                   <span className="monitor-project" title={task.cwd}>
@@ -269,15 +298,33 @@ export function TaskList({
                 {expanded === task.threadId ? (
                   <div className="monitor-task-details">
                     {task.status === 'unknown' ? <p>{unknownHint}</p> : null}
-                    {task.pendingQuestions?.map((question, index) => <p key={`${question.callId}:${index}`}>{question.text}</p>)}
-                    {task.requestSummary ? <p>{task.requestSummary}</p> : null}
-                    <p>{task.cwd}</p>
-                    <p>
+                    {task.pendingQuestions?.length ? (
+                      <div className="monitor-question-list">
+                        <span className="monitor-question-list__label">
+                          {en
+                            ? task.pendingQuestions.length > 1
+                              ? `Pending questions (${task.pendingQuestions.length})`
+                              : 'Pending question'
+                            : task.pendingQuestions.length > 1
+                              ? `待回答问题（${task.pendingQuestions.length}）`
+                              : '待回答问题'}
+                        </span>
+                        {task.pendingQuestions.map((question, index) => (
+                          <p key={`${question.callId}:${index}`}>{question.text}</p>
+                        ))}
+                      </div>
+                    ) : null}
+                    {task.requestSummary ? (
+                      <p className="monitor-detail-summary">{task.requestSummary}</p>
+                    ) : null}
+                    <p className="monitor-detail-path">{task.cwd}</p>
+                    <p className="monitor-detail-time">
                       {en ? 'Updated ' : '更新于 '}
                       {new Date(task.updatedAt).toLocaleString(locale)}
                     </p>
                     <button
                       type="button"
+                      className="monitor-copy-button"
                       disabled={pending}
                       onClick={() => {
                         void act(
@@ -296,6 +343,28 @@ export function TaskList({
         </ol>
       </div>
       <footer className="monitor-footer">
+        <span
+          className={snapshot.monitoring ? 'is-online' : ''}
+          title={snapshot.monitoring && en ? 'Watching local activity' : undefined}
+        >
+          <i aria-hidden="true" />
+          {snapshot.monitoring
+            ? en
+              ? 'Monitoring on'
+              : '正在监视本机活动'
+            : en
+              ? 'Monitoring paused'
+              : '监视已暂停'}
+        </span>
+        <span>
+          {notifications
+            ? en
+              ? 'Notifications on'
+              : '通知已开启'
+            : en
+              ? 'Notifications off'
+              : '通知已关闭'}
+        </span>
         {snapshot.removed?.length ? (
           <details className="monitor-removed">
             <summary>
@@ -323,25 +392,6 @@ export function TaskList({
             </div>
           </details>
         ) : null}
-        <span className={snapshot.monitoring ? 'is-online' : ''}>
-          <i aria-hidden="true" />
-          {snapshot.monitoring
-            ? en
-              ? 'Watching local activity'
-              : '正在监视本机活动'
-            : en
-              ? 'Monitoring paused'
-              : '监视已暂停'}
-        </span>
-        <span>
-          {notifications
-            ? en
-              ? 'Notifications on'
-              : '通知已开启'
-            : en
-              ? 'Notifications off'
-              : '通知已关闭'}
-        </span>
       </footer>
     </>
   )

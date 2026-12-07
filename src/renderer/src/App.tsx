@@ -6,8 +6,6 @@ import { COPY } from './copy'
 import { AutomationPanel } from './components/AutomationPanel'
 import { CapsuleWindow } from './components/CapsuleWindow'
 import { CloseIcon } from './components/Icons'
-import { GlassBackdrop } from './components/GlassBackdrop'
-import { GlassMaterial } from './components/GlassMaterial'
 import { OverviewPanel } from './components/OverviewPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { TasksWindow } from './components/TasksWindow'
@@ -127,65 +125,54 @@ function App(): React.JSX.Element {
   const copy = COPY[settings.locale]
   return (
     <div className="app-shell app-shell--panel app-shell--glass" data-theme={settings.theme}>
-      <GlassBackdrop />
       <section className={'panel panel--glass panel--' + panelView}>
-        <header className="panel__topbar">
-          <span className="panel__brand">
-            <img src={appIcon} alt="" width={26} height={26} />
-            Codex <span>Status</span>
-          </span>
-          <button
-            className="icon-button"
-            onClick={closePanel}
-            type="button"
-            aria-label={copy.close}
-          >
-            <CloseIcon />
-          </button>
-        </header>
-        <nav className="panel__nav glass-surface" aria-label={copy.details}>
-          <GlassMaterial radius={18} />
-          <button
-            className={panelView === 'details' ? 'glass-surface' : undefined}
-            type="button"
-            aria-pressed={panelView === 'details'}
-            onClick={openDetails}
-          >
-            {panelView === 'details' ? <GlassMaterial radius={12} /> : null}
-            <span>{copy.overview}</span>
-          </button>
-          {capabilities.tasks ? (
-            <button
-              className="panel__tasks-link"
-              type="button"
-              onClick={() => {
-                void window.codexStatus.openPanel('tasks').catch(recordSnapshotIssue)
-              }}
-            >
-              {settings.locale === 'en-US' ? 'Tasks ↗' : '任务 ↗'}
+        <div className="panel__chrome">
+          <header className="panel__topbar">
+            <span className="panel__brand">
+              <img src={appIcon} alt="" width={20} height={20} />
+              Codex <span>Status</span>
+            </span>
+            <div className="panel__window-actions">
+              {capabilities.tasks ? (
+                <button
+                  className="panel__tasks-link"
+                  type="button"
+                  onClick={() => {
+                    void window.codexStatus.openPanel('tasks').catch(recordSnapshotIssue)
+                  }}
+                >
+                  {copy.taskWindow} <span aria-hidden="true">↗</span>
+                </button>
+              ) : null}
+              <button
+                className="icon-button"
+                onClick={closePanel}
+                type="button"
+                aria-label={copy.close}
+                title={copy.close}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          </header>
+          <nav className="panel__nav" aria-label={copy.navigation}>
+            <button type="button" aria-pressed={panelView === 'details'} onClick={openDetails}>
+              {copy.overviewTab}
             </button>
-          ) : null}
-          {capabilities.automation ? (
-            <button
-              className={panelView === 'schedules' ? 'glass-surface' : undefined}
-              type="button"
-              aria-pressed={panelView === 'schedules'}
-              onClick={() => setPanelView('schedules')}
-            >
-              {panelView === 'schedules' ? <GlassMaterial radius={12} /> : null}
-              <span>{settings.locale === 'en-US' ? 'Schedules' : '定时任务'}</span>
+            {capabilities.automation ? (
+              <button
+                type="button"
+                aria-pressed={panelView === 'schedules'}
+                onClick={() => setPanelView('schedules')}
+              >
+                {copy.schedules}
+              </button>
+            ) : null}
+            <button type="button" aria-pressed={panelView === 'settings'} onClick={openSettings}>
+              {copy.settings}
             </button>
-          ) : null}
-          <button
-            className={panelView === 'settings' ? 'glass-surface' : undefined}
-            type="button"
-            aria-pressed={panelView === 'settings'}
-            onClick={openSettings}
-          >
-            {panelView === 'settings' ? <GlassMaterial radius={12} /> : null}
-            <span>{copy.settings}</span>
-          </button>
-        </nav>
+          </nav>
+        </div>
         {panelView === 'details' ? (
           <OverviewPanel
             automation={capabilities.automation}

@@ -6,7 +6,7 @@ import type {
   RateLimitWindowSnapshot,
   UsageSnapshot
 } from '../../../shared/capsule'
-import { COPY } from '../copy'
+import { COPY, localizeMessage } from '../copy'
 import {
   formatAbsoluteDate,
   formatRelativeDate,
@@ -15,8 +15,7 @@ import {
   resolveMetricTone
 } from '../usagePresentation'
 import { AutomationPanel } from './AutomationPanel'
-import { AlertIcon, ClockIcon, HistoryIcon } from './Icons'
-import { GlassMaterial } from './GlassMaterial'
+import { AlertIcon, ChevronRightIcon, ClockIcon, HistoryIcon } from './Icons'
 
 export function OverviewPanel({
   automation,
@@ -33,6 +32,11 @@ export function OverviewPanel({
 }): React.JSX.Element {
   const copy = COPY[settings.locale]
   const { isStale, statusLabel } = getUsageStatus(snapshot, settings, now)
+  const syncTone = snapshot.isRefreshing
+    ? 'active'
+    : !isStale && snapshot.rateLimitSource === 'official'
+      ? 'positive'
+      : 'warning'
   const modeLabel = settings.percentageMode === 'used' ? copy.used : copy.remaining
   const sourceLabel =
     snapshot.rateLimitSource === 'official'
@@ -50,33 +54,28 @@ export function OverviewPanel({
   return (
     <div className="panel__body panel__body--details">
       <div className="panel__content">
-        <div className="panel__header panel__header--details">
-          <div>
+        <div className="account-bar desktop-card">
+          <div className="account-bar__identity">
             <h2 className="panel__account" title={snapshot.account?.label}>
               {snapshot.account?.label ?? copy.unknownAccount}
             </h2>
             {snapshot.account ? (
-              <p className="panel__workspace">
-                {copy.workspace} {snapshot.account.workspace}
+              <p className="panel__workspace" title={snapshot.account.workspace}>
+                {copy.workspace} · {snapshot.account.workspace}
               </p>
             ) : null}
           </div>
-          <span
-            className={`sync-status ${isStale || snapshot.rateLimitSource === 'none' ? 'sync-status--warning' : ''}`}
-            role="status"
-          >
+          <span className={`sync-status sync-status--${syncTone}`} role="status">
             {statusLabel}
           </span>
         </div>
 
         <div className="quota-heading">
           <h3>{copy.overview}</h3>
-          <span>{modeLabel}</span>
+          {snapshot.rateLimits.length > 0 ? <span>{modeLabel}</span> : null}
         </div>
         {snapshot.rateLimits.length > 0 ? (
-          <div
-            className={`quota-grid${snapshot.rateLimits.length === 1 ? ' quota-grid--single' : ''} ${isStale ? 'quota-grid--stale' : ''}`}
-          >
+          <div className={isStale ? 'quota-grid quota-grid--stale' : 'quota-grid'}>
             {snapshot.rateLimits.map((windowState) => (
               <QuotaCard
                 key={windowState.id}
@@ -113,7 +112,9 @@ export function OverviewPanel({
               <p className="fallback-card__title">{fallbackBanner.title}</p>
               <p className="fallback-card__body">{fallbackBanner.body}</p>
               {snapshot.officialIssue ? (
-                <p className="fallback-card__body">{snapshot.officialIssue}</p>
+                <p className="fallback-card__body">
+                  {localizeMessage(snapshot.officialIssue, settings.locale)}
+                </p>
               ) : null}
             </div>
           </div>
@@ -123,13 +124,14 @@ export function OverviewPanel({
 
         <details className="connection-details">
           <summary>
-            {copy.diagnostics}
-            <span>{sourceLabel}</span>
+            <span>{copy.diagnostics}</span>
+            <span className="connection-details__source">{sourceLabel}</span>
+            <ChevronRightIcon />
           </summary>
           <dl>
             <div>
               <dt>{copy.source}</dt>
-              <dd>{snapshot.sourceHost}</dd>
+              <dd title={snapshot.sourceHost}>{snapshot.sourceHost}</dd>
             </div>
             <div>
               <dt>{copy.lastRefresh}</dt>
@@ -137,12 +139,12 @@ export function OverviewPanel({
             </div>
             <div>
               <dt>{copy.path}</dt>
-              <dd>{snapshot.authPath ?? '--'}</dd>
+              <dd title={snapshot.authPath ?? undefined}>{snapshot.authPath ?? '--'}</dd>
             </div>
           </dl>
           {snapshot.issues.map((issue) => (
             <p className="connection-details__issue" key={issue}>
-              {issue}
+              {localizeMessage(issue, settings.locale)}
             </p>
           ))}
         </details>
@@ -156,14 +158,13 @@ export function OverviewPanel({
           </strong>
         </div>
         <button
-          className="ghost-button ghost-button--accent glass-surface"
+          className="ghost-button ghost-button--accent"
           disabled={snapshot.canRefresh === false || snapshot.isRefreshing}
           onClick={() => {
             void onRefresh()
           }}
           type="button"
         >
-          <GlassMaterial radius={10} />
           <HistoryIcon />
           <span>{snapshot.isRefreshing ? copy.syncing : copy.refresh}</span>
         </button>
@@ -198,25 +199,28 @@ function QuotaCard({
 
   return (
     <div
-      className={`quota-card glass-surface quota-card--${tone}`}
+      className={`quota-card desktop-card quota-card--${tone}`}
       style={{ '--metric-progress': `${progress}%` } as CSSProperties}
     >
-      <GlassMaterial radius={16} />
       <div className="quota-card__head">
-        <span className="quota-card__label">{formatWindowLabel(windowState, locale)}</span>
-        <span className="quota-card__reading">
-          <span className="quota-card__mode">{modeLabel}</span>
-          <strong className="quota-card__value">
-            {displayPercent === undefined ? '--' : `${Math.round(displayPercent)}%`}
-          </strong>
-        </span>
+        <h4 className="quota-card__label">{formatWindowLabel(windowState, locale)}</h4>
+        <span className="quota-card__dot" aria-hidden="true" />
+      </div>
+      <div className="quota-card__metric">
+        <strong className="quota-card__value">
+          {displayPercent === undefined ? '--' : `${Math.round(displayPercent)}%`}
+        </strong>
+        <span className="quota-card__mode">{modeLabel}</span>
       </div>
       <span className="quota-card__progress" aria-hidden="true">
         <span />
       </span>
       <div className="quota-card__timing">
-        <p className="quota-card__reset">{formatQuotaResetHint(seconds, locale)}</p>
-        <p className="quota-card__date">{formatAbsoluteDate(windowState.resetsAt, locale)}</p>
+        <ClockIcon />
+        <div className="quota-card__timing-text">
+          <p className="quota-card__reset">{formatQuotaResetHint(seconds, locale)}</p>
+          <p className="quota-card__date">{formatAbsoluteDate(windowState.resetsAt, locale)}</p>
+        </div>
       </div>
     </div>
   )

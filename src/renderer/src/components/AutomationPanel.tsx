@@ -10,8 +10,8 @@ import {
   type ScheduleRepeat
 } from '../../../shared/automation'
 import type { LocaleCode } from '../../../shared/capsule'
+import { localizeMessage } from '../copy'
 import { SchedulePickerField } from './SchedulePickerField'
-import { GlassMaterial } from './GlassMaterial'
 
 function localDateInput(value: string): string {
   const date = new Date(value)
@@ -36,11 +36,6 @@ export function AutomationPanel({
 }): React.JSX.Element {
   const english = locale === 'en-US'
   const text = (zh: string, en: string): string => (english ? en : zh)
-  const localizedMessage = (value: string): string => {
-    const clean = value.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
-    const parts = clean.split(' / ')
-    return english ? (parts[1] ?? parts[0]) : parts[0]
-  }
   const absolute = (value: string | undefined): string =>
     value
       ? new Intl.DateTimeFormat(locale, {
@@ -155,7 +150,7 @@ export function AutomationPanel({
     <>
       {issue || snapshot.issue ? (
         <p className="automation-message automation-message--warning" role="alert">
-          {localizedMessage(issue || snapshot.issue!)}
+          {localizeMessage(issue || snapshot.issue!, locale)}
         </p>
       ) : null}
     </>
@@ -167,7 +162,7 @@ export function AutomationPanel({
         <div className="automation-heading">
           <h3>
             {text('重置卡', 'Reset credits')}
-            <span>
+            <span className="automation-count">
               {text('可用', 'Available')} {account?.availableCount ?? '—'}
             </span>
           </h3>
@@ -204,12 +199,20 @@ export function AutomationPanel({
                   const days = credit.expiresAt
                     ? Math.ceil((Date.parse(credit.expiresAt) - now) / 86400000)
                     : undefined
+                  const isRecommended = Boolean(
+                    account.creditsComplete && credits[0]?.id === credit.id
+                  )
                   return (
                     <article
-                      className={`reset-credit glass-surface${status === 'available' ? '' : ' reset-credit--inactive'}`}
+                      className={`reset-credit desktop-card${
+                        status === 'available'
+                          ? isRecommended
+                            ? ' reset-credit--recommended'
+                            : ' reset-credit--available'
+                          : ' reset-credit--inactive'
+                      }`}
                       key={credit.id}
                     >
-                      <GlassMaterial radius={16} />
                       <div className="automation-heading">
                         <strong>
                           {credit.title === 'Full reset (Weekly + 5 hr)'
@@ -218,7 +221,9 @@ export function AutomationPanel({
                               ? text('额度重置', 'Rate-limit reset')
                               : credit.title || text('额度重置', 'Rate-limit reset')}
                         </strong>
-                        <span>
+                        <span
+                          className={`automation-badge automation-badge--${status === 'available' ? 'available' : 'inactive'}`}
+                        >
                           {status === 'available'
                             ? text('可用', 'Available')
                             : status === 'used'
@@ -228,7 +233,7 @@ export function AutomationPanel({
                                 : text('未知状态', 'Unknown status')}
                         </span>
                       </div>
-                      <p>
+                      <p className="reset-credit__expiry">
                         {text('到期时间', 'Expires')}：
                         {credit.noExpiry
                           ? text('无到期限制', 'No expiration')
@@ -273,7 +278,7 @@ export function AutomationPanel({
                 })}
             </div>
             {!account.credits.length && account.creditsComplete ? (
-              <p className="automation-caption">
+              <p className="automation-empty">
                 {text('没有可用的重置卡。', 'No reset credits available.')}
               </p>
             ) : null}
@@ -313,7 +318,7 @@ export function AutomationPanel({
         ) : null}
         {snapshot.resetResult ? (
           <p className="automation-message" role="status">
-            {localizedMessage(snapshot.resetResult)}
+            {localizeMessage(snapshot.resetResult, locale)}
           </p>
         ) : null}
       </section>
@@ -417,12 +422,13 @@ export function AutomationPanel({
       </div>
       {feedback}
       {account ? (
-        <p className="automation-caption">
-          {account.label} · {account.planType ?? text('订阅未知', 'Unknown plan')}
+        <p className="automation-account-bar" title={`${account.label} · ${account.planType ?? text('订阅未知', 'Unknown plan')}`}>
+          <strong>{account.label}</strong>
+          <span>{account.planType ?? text('订阅未知', 'Unknown plan')}</span>
         </p>
       ) : null}
       <form
-        className="schedule-form glass-surface"
+        className={`schedule-form desktop-card${editing ? ' schedule-form--editing' : ''}`}
         onSubmit={(event) => {
           event.preventDefault()
           if (!account) return
@@ -447,7 +453,12 @@ export function AutomationPanel({
           })
         }}
       >
-        <GlassMaterial radius={16} />
+        <div className="schedule-form__header">
+          <strong>{editing ? text('编辑定时任务', 'Edit schedule') : text('新建定时任务', 'New schedule')}</strong>
+          {editing ? (
+            <span className="credit-priority">{text('编辑中', 'Editing')}</span>
+          ) : null}
+        </div>
         <div className="schedule-fields">
           <label>
             {text('任务名称', 'Name')}
@@ -617,7 +628,7 @@ export function AutomationPanel({
             </>
           ) : null}
         </div>
-        <p className="automation-caption">
+        <p className={`schedule-preview${nextRun ? '' : ' is-invalid'}`}>
           {nextRun
             ? `${text('下次执行', 'Next run')}：${absolute(nextRun)}`
             : text('请设置有效的未来时间和重复规则。', 'Set a valid future time and recurrence.')}
@@ -649,15 +660,19 @@ export function AutomationPanel({
         {snapshot.schedules.map((schedule) => {
           const running = schedule.lastRun?.phase === 'running'
           return (
-            <article className="cycle-schedule glass-surface" key={schedule.id}>
-              <GlassMaterial radius={16} />
+            <article
+              className={`cycle-schedule desktop-card${schedule.enabled ? ' cycle-schedule--enabled' : ' cycle-schedule--disabled'}`}
+              key={schedule.id}
+            >
               <div className="automation-heading">
                 <strong>{schedule.name}</strong>
-                <span>
+                <span
+                  className={`automation-badge automation-badge--${schedule.enabled ? 'available' : 'inactive'}`}
+                >
                   {schedule.enabled ? text('已启用', 'Enabled') : text('已停用', 'Disabled')}
                 </span>
               </div>
-              <p>
+              <p className="cycle-schedule__meta">
                 {cycleLabel(schedule.windowMinutes, english)} · {repeatDescription(schedule)}
               </p>
               <p className="automation-caption">
@@ -669,16 +684,16 @@ export function AutomationPanel({
                   {new Date(`${schedule.endsOn}T12:00:00`).toLocaleDateString(locale)}
                 </p>
               ) : null}
-              <p>
-                {text('下次执行', 'Next run')}：
-                {schedule.enabled ? absolute(schedule.nextRunAt) : '—'}
+              <p className="cycle-schedule__next">
+                <span>{text('下次执行', 'Next run')}</span>
+                <strong>{schedule.enabled ? absolute(schedule.nextRunAt) : '—'}</strong>
               </p>
               {schedule.lastRun ? (
                 <div className="automation-message" role="status">
                   <strong>{phaseLabel(schedule.lastRun.phase)}</strong> ·{' '}
                   {absolute(schedule.lastRun.at)}
                   {schedule.lastRun.message ? (
-                    <p>{localizedMessage(schedule.lastRun.message)}</p>
+                    <p>{localizeMessage(schedule.lastRun.message, locale)}</p>
                   ) : null}
                 </div>
               ) : null}
@@ -708,7 +723,7 @@ export function AutomationPanel({
                   {schedule.enabled ? text('停用', 'Disable') : text('启用', 'Enable')}
                 </button>
                 <button
-                  className="ghost-button"
+                  className="ghost-button ghost-button--danger"
                   type="button"
                   disabled={disabled || running}
                   onClick={() => {
@@ -727,7 +742,7 @@ export function AutomationPanel({
         })}
       </div>
       {!snapshot.schedules.length ? (
-        <p className="automation-caption">{text('尚未添加定时任务。', 'No schedules yet.')}</p>
+        <p className="automation-empty">{text('尚未添加定时任务。', 'No schedules yet.')}</p>
       ) : null}
     </section>
   )
